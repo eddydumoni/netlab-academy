@@ -23,8 +23,8 @@ export const newIf = (net, n, k = 'phys', x = {}) => ({ n, k, shut: false, ip: n
 export function baseDev(net, id, kind) {
   const d = {
     id, kind, hostname: id, power: true, ifs: {}, vlans: {}, stp: { prio: {}, off: {} }, ipRouting: kind === 'router' || kind === 'firewall',
-    statics: [], acls: {}, nat: { rules: [], pools: {} }, ospf: {}, bgp: null, dhcp: { pools: {}, excl: [] }, crypto: { pol: {}, keys: {}, ts: {}, prof: {} },
-    objs: {}, agroups: {}, vty: { transport: 'none', acl: null }, http: false, dns: [], records: {}, services: [], startup: null,
+    statics: [], acls: {}, nat: { rules: [], pools: {} }, ospf: {}, eigrp: {}, bgp: null, rmaps: {}, plists: {}, secret: null, users: {}, rsa: true, dhcp: { pools: {}, excl: [] }, crypto: { pol: {}, keys: {}, ts: {}, prof: {} },
+    objs: {}, agroups: {}, vty: { transport: 'none', acl: null, login: 'login', pass: null }, http: false, dns: [], records: {}, services: [], startup: null,
     rt: { mac: [], arp: {}, nat: [], conns: [], logs: [], pend: {} },
   };
   for (const n of KINDS[kind].ifs) d.ifs[n] = newIf(net, n, 'phys', kind === 'switch'
@@ -56,8 +56,13 @@ export function cp(net) { if (!net.cp) calcule(net); return net.cp; }
 export const log = (net, d, m) => { d.rt.logs.push({ t: Date.now(), m }); if (d.rt.logs.length > 200) d.rt.logs.shift(); };
 
 // L'état à sauvegarder : tout sauf les calculs et les échanges en cours.
-export const save = net => JSON.stringify(net, (k, v) => ['cp', 'q', 'probe', 'trace', 'steps', 'onFrame'].includes(k) ? undefined : k === 'pend' ? {} : v);
-export const load = s => typeof s === 'string' ? JSON.parse(s) : s;
+export const save = net => JSON.stringify(net, (k, v) => ['cp', 'q', 'probe', 'trace', 'steps', 'onFrame', 'capt', 'prev', 'events'].includes(k) ? undefined : k === 'pend' ? {} : v);
+// Une sauvegarde d'une ancienne version est complétée avec les champs ajoutés depuis.
+export const load = s => {
+  const n = typeof s === 'string' ? JSON.parse(s) : s;
+  for (const d of Object.values(n.devs)) { const b = baseDev({ macSeq: 0 }, d.id, d.kind); for (const k in b) if (d[k] === undefined) d[k] = b[k]; d.vty = { ...b.vty, ...d.vty }; }
+  return n;
+};
 
 // ---------- File d'événements ----------
 const at = (net, dt, f) => {
@@ -85,6 +90,7 @@ function transmit(net, d, i, fr) {
   i.tx++;
   const p = l.a.d === d.id && l.a.i === i.n ? l.b : l.a;
   net.onFrame?.(d, i, fr, 'out');
+  if (net.capt) { net.capt.push({ n: net.captN = (net.captN || 0) + 1, t: net.clock, l: l.id, from: d.id, to: p.d, fr: { ...fr, p: { ...fr.p } } }); if (net.capt.length > 600) net.capt.shift(); }
   if (net.trace.length < 400) net.trace.push({ t: net.clock - net.t0, l: l.id, from: d.id, to: p.d, k: fr.et === 'arp' ? 'arp' : fr.p.proto });
   at(net, l.lat, () => receive(net, net.devs[p.d], net.devs[p.d].ifs[p.i], { ...fr, p: { ...fr.p } }));
 }
@@ -130,7 +136,7 @@ function bridge(net, d, v, from, fr) {
     if (e) e.i = from; else tbl.push({ v, m: fr.s, i: from });
   }
   const svi = d.ifs['Vlan' + v];
-  if (svi && c.up[d.id + '|' + svi.n] && from && (fr.d === svi.mac || fr.d === BC)) { svi.rx++; l3frame(net, d, svi, { ...fr, p: { ...fr.p } }); if (fr.d !== BC) return; }
+  if (svi && c.up[d.id + '|' + svi.n] && from && (fr.d === svi.mac || fr.d === BC || vips(net, d, svi).some(h => h.mac === fr.d))) { svi.rx++; l3frame(net, d, svi, { ...fr, p: { ...fr.p } }); if (fr.d !== BC) return; }
   const send = p => {
     if (p.n === from || !c.fwd(d, p.n, v) || !portVlans(net, d, p).has(v)) return false;
     transmit(net, d, p, { ...fr, tag: opTrunk(net, d, p) && v !== p.nv ? v : null }); return true;
@@ -148,17 +154,22 @@ function sendL2(net, d, i, fr) {
   i.tx--; transmit(net, d, i, { ...fr, tag: null });
 }
 
+// Adresses virtuelles HSRP dont cette interface est le routeur actif.
+export const vips = (net, d, i) => net.cp.hs[d.id + '|' + i.n]?.filter(h => h.st === 'Active') || [];
+export const mine = (net, d, a) => owns(d, a) || Object.values(d.ifs).some(i => i.hsrp && vips(net, d, i).some(h => h.ip === a));
+
 // ---------- ARP ----------
 function l3frame(net, d, i, fr) {
   if (fr.et === 'arp') {
     const a = fr.p; if (i.ip === null) return;
     const onLink = inNet(a.sip, i.ip, i.len);
     if (a.sip && onLink && (a.tip === i.ip || d.rt.arp[a.sip])) d.rt.arp[a.sip] = { m: a.smac, i: i.n };
+    const vip = i.hsrp && vips(net, d, i).find(h => h.ip === a.tip); if (vip && a.op === 1) return sendL2(net, d, i, { s: vip.mac, d: a.smac, et: 'arp', p: { op: 2, sip: a.tip, smac: vip.mac, tip: a.sip, tmac: a.smac } });
     if (a.op === 1 && a.tip === i.ip && a.sip !== i.ip) sendL2(net, d, i, { s: i.mac, d: a.smac, et: 'arp', p: { op: 2, sip: i.ip, smac: i.mac, tip: a.sip, tmac: a.smac } });
     if (a.op === 2 && d.rt.pend[a.sip]) { const l = d.rt.pend[a.sip]; delete d.rt.pend[a.sip]; for (const p of l) sendL2(net, d, p.i, { s: p.i.mac, d: a.smac, et: 'ip', p: p.pkt }); }
     return;
   }
-  if (fr.d !== i.mac && fr.d !== BC) return;
+  if (fr.d !== i.mac && fr.d !== BC && !(i.hsrp && vips(net, d, i).some(h => h.mac === fr.d))) return;
   ipIn(net, d, i, fr.p);
 }
 function l3send(net, d, i, nh, pkt) {
@@ -225,7 +236,7 @@ function ipIn(net, d, i, p) {
   if (d.kind === 'firewall') return fwIn(net, d, i, p, isB);
   if (!acl(net, d, i, 'in', p)) return;
   if (i.nat === 'outside') natIn(net, d, i, p);
-  if (owns(d, p.dst) || isB) return local(net, d, i, p);
+  if (mine(net, d, p.dst) || isB) return local(net, d, i, p);
   if (!l3dev(d)) return isHost(d) ? undefined : dropped(net, d, i, `${flow(p)} ignoré : le routage n'est pas actif (ip routing)`);
   if (p.ttl <= 1) { step(net, d, 'TTL expiré, réponse ICMP « time exceeded »', 'info'); return icmpErr(net, d, p, 'ttl', '', i); }
   p.ttl--;
@@ -242,7 +253,7 @@ function ipIn(net, d, i, p) {
 const newPort = (tbl, proto, ig, want) => { let p = want; while (tbl.some(e => e.proto === proto && e.ig === ig && e.igp === p)) p = p >= 65000 ? 1024 : p + 1; return p; };
 function natOut(net, d, o, p) {
   const T = d.rt.nat, err = p.proto === 'icmp' && p.orig;
-  if (err) { const e = T.find(e => e.proto === p.orig.proto && e.il === p.orig.dst && e.ilp === p.orig.dport); if (e) { p.orig.dst = e.ig; if (p.src === e.il) p.src = e.ig; } }
+  if (err) { const e = T.find(e => e.proto === p.orig.proto && e.il === p.orig.dst && e.ilp === p.orig.dport); if (e) { p.orig = { ...p.orig, dst: e.ig }; if (p.src === e.il) p.src = e.ig; } }
   const ex = T.find(e => e.proto === p.proto && e.il === p.src && e.ilp === p.sport && e.og === p.dst && e.ogp === p.dport);
   const put = e => { step(net, d, `NAT : ${n2ip(p.src)}:${p.sport ?? ''} devient ${n2ip(e.ig)}:${e.igp ?? ''}`, 'info'); p.src = e.ig; if (e.igp != null) p.sport = e.igp; };
   if (ex) return put(ex);
@@ -354,17 +365,19 @@ function tunnelOut(net, d, i, pkt) {
 
 // ---------- Réception locale et services ----------
 export const listening = d => {
-  const s = d.services.map(x => ({ ...x }));
+  const s = d.services.filter(x => !x.off).map(x => ({ ...x }));
   if (!isHost(d)) {
-    if (['ssh', 'all'].includes(d.vty.transport)) s.push({ proto: 'tcp', port: 22, name: 'ssh', vty: 1 });
+    if (['ssh', 'all'].includes(d.vty.transport) && d.rsa) s.push({ proto: 'tcp', port: 22, name: 'ssh', vty: 1 });
     if (['telnet', 'all'].includes(d.vty.transport)) s.push({ proto: 'tcp', port: 23, name: 'telnet', vty: 1 });
     if (d.http) s.push({ proto: 'tcp', port: 80, name: 'http' });
   }
   return s;
 };
-const deliverErr = (net, d, e) => { const q = net.probe; if (q && q.d === d.id && e.orig.proto === q.proto && e.orig.sport === q.sport) q.res.push({ k: e.type, code: e.code, from: e.src, t: net.clock - q.t0, ttl: e.ttl }); };
+// Petite variation du temps de réponse, comme sur un vrai lien.
+const rtt = (net, q) => (net.clock - q.t0) * (1 + Math.random() * .16) + Math.random() * .06;
+const deliverErr = (net, d, e) => { const q = net.probe; if (q && q.d === d.id && e.orig.proto === q.proto && e.orig.sport === q.sport) q.res.push({ k: e.type, code: e.code, from: e.src, t: rtt(net, q), ttl: e.ttl }); };
 function local(net, d, i, p) {
-  const back = x => ipOut(net, d, { src: p.dst === 0xffffffff || !owns(d, p.dst) ? i.ip : p.dst, dst: p.src, proto: p.proto, ttl: d.kind === 'windows' ? 128 : isHost(d) ? 64 : 255, sport: p.dport, dport: p.sport, origin: d.id, ...x });
+  const back = x => ipOut(net, d, { src: p.dst === 0xffffffff || !mine(net, d, p.dst) ? i.ip : p.dst, dst: p.src, proto: p.proto, ttl: d.kind === 'windows' ? 128 : isHost(d) ? 64 : 255, sport: p.dport, dport: p.sport, origin: d.id, ...x });
   if (p.proto === 'esp' || p.proto === 'gre') {
     const t = Object.values(d.ifs).find(x => x.k === 'tun' && net.cp.tun[d.id + '|' + x.n]?.up && net.cp.tun[d.id + '|' + x.n].dst === p.src && !!x.prot === (p.proto === 'esp'));
     if (!t) return dropped(net, d, i, 'tunnel inconnu, paquet ignoré');
@@ -374,7 +387,7 @@ function local(net, d, i, p) {
   if (p.proto === 'icmp') {
     if (p.type === 'echo') { step(net, d, `répond au ping de ${n2ip(p.src)}`); return back({ type: 'reply', size: p.size }); }
     if (p.orig) return deliverErr(net, d, { type: p.type, code: p.code, orig: p.orig, src: p.src, ttl: p.ttl });
-    if (q && q.d === d.id && q.proto === 'icmp' && p.dport === q.sport) q.res.push({ k: 'reply', from: p.src, t: net.clock - q.t0, ttl: p.ttl });
+    if (q && q.d === d.id && q.proto === 'icmp' && p.dport === q.sport) q.res.push({ k: 'reply', from: p.src, t: rtt(net, q), ttl: p.ttl });
     return;
   }
   if (p.proto === 'tcp') {
@@ -386,15 +399,15 @@ function local(net, d, i, p) {
     }
     if (p.fl === 'PA' && p.req) { const s = listening(d).find(s => s.port === p.dport); return back({ fl: 'PA', body: s?.body ?? s?.name ?? '' }); }
     if (q && q.d === d.id && q.proto === 'tcp' && p.dport === q.sport) {
-      if (p.fl === 'SA') { q.res.push({ k: 'open', from: p.src, t: net.clock - q.t0 }); back({ fl: 'A' }); if (q.req) back({ fl: 'PA', req: q.req }); }
-      else if (p.fl === 'RA') q.res.push({ k: 'refused', from: p.src, t: net.clock - q.t0 });
+      if (p.fl === 'SA') { q.res.push({ k: 'open', from: p.src, t: rtt(net, q) }); back({ fl: 'A' }); if (q.req) back({ fl: 'PA', req: q.req }); }
+      else if (p.fl === 'RA') q.res.push({ k: 'refused', from: p.src, t: rtt(net, q) });
       else if (p.body !== undefined) { q.res.push({ k: 'body', body: p.body }); back({ fl: 'FA' }); }
     }
     return;
   }
   if (p.proto === 'udp') {
-    if (q && q.d === d.id && q.proto === 'udp' && p.dport === q.sport) return void q.res.push({ k: 'data', ans: p.ans, from: p.src, t: net.clock - q.t0 });
-    const s = d.services.find(s => s.proto === 'udp' && s.port === p.dport);
+    if (q && q.d === d.id && q.proto === 'udp' && p.dport === q.sport) return void q.res.push({ k: 'data', ans: p.ans, from: p.src, t: rtt(net, q) });
+    const s = d.services.find(s => s.proto === 'udp' && s.port === p.dport && !s.off);
     if (s?.name === 'dns') { step(net, d, `répond à la requête DNS « ${p.qname} »`); return back({ ans: d.records[p.qname.toLowerCase()] ?? null, qname: p.qname }); }
     if (!s) icmpErr(net, d, p, 'unreach', 'port', i);
   }

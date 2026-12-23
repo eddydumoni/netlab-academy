@@ -88,6 +88,24 @@ function stp(net) {
   c.fwd = (d, n, v) => d.stp.off[v] ? true : c.stp[d.id]?.[v]?.ports[n]?.st === 'FWD';
 }
 
+// ---------- HSRP : élection par groupe et par segment ----------
+function hsrp(net) {
+  const c = net.cp, all = []; c.hs = {}; net.hsA ??= {};
+  for (const d of Object.values(net.devs)) for (const i of Object.values(d.ifs)) for (const [g, h] of Object.entries(i.hsrp || {})) if (h.ip != null && i.ip !== null && l3dev(d) && !i.shut) {
+    const pr = Math.max(0, (h.prio ?? 100) - Object.entries(h.track || {}).reduce((a, [n, v]) => a + (d.ifs[n] && c.up[K(d.id, n)] ? 0 : v), 0));
+    all.push({ d, i, g: +g, h, pr, k: K(d.id, i.n), up: !!c.up[K(d.id, i.n)] });
+  }
+  for (const x of all) {
+    const o = { g: x.g, ip: x.h.ip, prio: x.pr, cfg: x.h.prio ?? 100, pre: !!x.h.pre, mac: '00000c07ac' + x.g.toString(16).padStart(2, '0'), st: 'Init', act: null, sby: null }; (c.hs[x.k] ??= []).push(o); if (!x.up) continue;
+    const R = l2reach(net, x.d, x.i.n), seg = [x, ...all.filter(y => y !== x && y.up && y.g === x.g && y.h.ip === x.h.ip && R.some(p => K(p.d, p.i) === y.k))].sort((a, b) => b.pr - a.pr || b.i.ip - a.i.ip);
+    const cur = seg.find(y => net.hsA[y.k + '|' + y.g]), act = cur && cur !== seg[0] && !(seg[0].h.pre && seg[0].pr > cur.pr) ? cur : seg[0]; // sans preempt, l'actif garde son rôle
+    const sb = seg.filter(y => y !== act)[0]; o.act = act; o.sby = sb; o.st = act === x ? 'Active' : sb === x ? 'Standby' : 'Listen';
+  }
+  const now = {}; for (const [k, l] of Object.entries(c.hs)) for (const h of l) { if (h.st === 'Active') now[k + '|' + h.g] = 1; h.actIp = h.act?.i.ip; h.sbyIp = h.sby?.i.ip; h.actMe = h.act && K(h.act.d.id, h.act.i.n) === k; h.sbyMe = h.sby && K(h.sby.d.id, h.sby.i.n) === k; delete h.act; delete h.sby; }
+  if (JSON.stringify(now) !== JSON.stringify(net.hsA)) for (const d of Object.values(net.devs)) d.rt.mac = d.rt.mac.filter(m => !m.m.startsWith('00000c07ac'));
+  net.hsA = now;
+}
+
 function l3up(net) {
   const c = net.cp;
   for (const d of Object.values(net.devs)) for (const i of Object.values(d.ifs)) {
@@ -233,7 +251,7 @@ function ospf(net, ribs) {
   for (const r of R) {
     const d = net.devs[r], p = Object.values(d.ospf)[0];
     for (const [src, o] of Object.entries(p.redis)) for (const e of ribs[r]) {
-      const ok = { connected: e.src === 'C', static: e.src === 'S', bgp: e.src === 'B' }[src]; if (!ok || !e.len) continue;
+      const ok = { connected: e.src === 'C', static: e.src === 'S', bgp: e.src === 'B', eigrp: e.src[0] === 'D' || (e.src === 'C' && c.eifs.some(x => x.d.id === r && netOf(x.i.ip, x.i.len) === e.net)) }[src]; if (!ok || !e.len) continue;
       if (c.oifs.some(x => x.d.id === r && x.i.ip !== null && netOf(x.i.ip, x.i.len) === e.net && x.i.len === e.len)) continue;
       ext.push({ r, n: e.net, l: e.len, m: o.metric ?? (src === 'bgp' ? 1 : 20), t: o.type || 2 });
     }
@@ -252,6 +270,49 @@ function ospf(net, ribs) {
     for (const v of Object.values(best)) L.push({ net: v.n, len: v.l, src: 'O E' + v.t, ad, metric: v.tot, fwd: v.p.m, nh: v.p.nh });
   }
   return out;
+}
+
+// ---------- EIGRP : métrique classique, successeurs et successeurs potentiels ----------
+export const eMet = v => 256 * (Math.floor(1e7 / v.bw) + v.dl);
+export function eigrpIfs(net, d) {
+  const o = [], df = { loop: [8e6, 500], tun: [100, 5000] };
+  for (const [as, p] of Object.entries(d.eigrp)) for (const i of l3(net, d)) if (p.nets.some(n => wmatch(i.ip, n.ip, n.wc))) { const [b, l] = df[i.k] || [1e6, 1]; o.push({ d, i, as: +as, bw: i.bw ?? b, dl: i.dl ?? l, pas: p.passive[i.n] ?? !!p.passiveDef }); }
+  return o;
+}
+function eigrp(net, ribs) {
+  const c = net.cp, I = Object.values(net.devs).filter(d => Object.keys(d.eigrp).length && l3dev(d)).flatMap(d => eigrpIfs(net, d)), key = x => x.d.id + '|' + x.as, out = {}; c.eifs = I; c.eadj = []; c.ewhy = []; c.etop = {};
+  const okA = x => !x.i.ain || x.d.kind === 'firewall' || aclEval(x.d, x.i.ain, { src: 0, dst: 0xe000000a, proto: 'eigrp' }).act === 'permit';
+  for (const a of I) for (const p of l2reach(net, a.d, a.i.n)) for (const b of I.filter(x => x.d.id === p.d && x.i.n === p.i)) {
+    const why = a.as !== b.as ? `numéros d'AS différents (${a.as} et ${b.as})` : a.pas || b.pas ? 'interface passive' : netOf(a.i.ip, a.i.len) !== netOf(b.i.ip, b.i.len) || a.i.len !== b.i.len ? 'sous-réseaux différents' : !okA(a) || !okA(b) ? 'EIGRP bloqué par une ACL' : '';
+    if (why) c.ewhy.push({ a, b, why }); else c.eadj.push({ a, b });
+  }
+  const seed = {}; for (const x of I) { const S = seed[key(x)] ??= {}, n = netOf(x.i.ip, x.i.len); S[n + '/' + x.i.len] = { net: n, len: x.i.len, bw: x.bw, dl: x.dl, conn: x.i.n, m: eMet(x) }; }
+  for (const k of Object.keys(seed)) {
+    const [r, as] = k.split('|'), p = net.devs[r].eigrp[as];
+    for (const [src, o] of Object.entries(p.redis)) for (const e of ribs[r] || []) {
+      if (!{ connected: e.src === 'C', static: e.src === 'S', ospf: e.src[0] === 'O' || (e.src === 'C' && c.oifs.some(f => f.d.id === r && netOf(f.i.ip, f.i.len) === e.net)), bgp: e.src === 'B' }[src] || seed[k][e.net + '/' + e.len]) continue;
+      const s = o.metric || p.defMet || (src === 'connected' || src === 'static' ? { bw: 1e6, dl: 1 } : null); if (!s) continue; // OSPF et BGP exigent une métrique de départ
+      seed[k][e.net + '/' + e.len] = { net: e.net, len: e.len, bw: s.bw, dl: s.dl, ext: 1, m: eMet(s), redis: 1 };
+    }
+  }
+  let T = Object.fromEntries(Object.entries(seed).map(([k, s]) => [k, Object.fromEntries(Object.entries(s).map(([p, v]) => [p, [v]]))])); const best = l => l.reduce((a, b) => (b.ext || 0) < (a.ext || 0) || ((b.ext || 0) === (a.ext || 0) && b.m < a.m) ? b : a);
+  for (let n = 0, prev = ''; n < 24; n++) {
+    const N = Object.fromEntries(Object.entries(seed).map(([k, s]) => [k, Object.fromEntries(Object.entries(s).map(([p, v]) => [p, [v]]))]));
+    for (const { a, b } of c.eadj) for (const [p, l] of Object.entries(T[key(b)])) { const x = best(l); if (x.gw != null && x.via === key(a)) continue; const v = { net: x.net, len: x.len, ext: x.ext, bw: Math.min(a.bw, x.bw), dl: a.dl + x.dl, rd: x.m, gw: b.i.ip, ifn: a.i.n, via: key(b) }; v.m = eMet(v); (N[key(a)][p] ??= []).push(v); }
+    T = N; const j = JSON.stringify(Object.values(T).map(t => Object.values(t).map(l => best(l).m))); if (j === prev) break; prev = j;
+  }
+  for (const [k, t] of Object.entries(T)) { const r = k.split('|')[0]; c.etop[k] = t; for (const l of Object.values(t)) { const b = best(l); if (b.conn || b.redis) continue; (out[r] ??= []).push({ net: b.net, len: b.len, src: b.ext ? 'D EX' : 'D', ad: b.ext ? 170 : 90, metric: b.m, nh: l.filter(v => v.gw != null && v.m === b.m && !!v.ext === !!b.ext).map(v => ({ ifn: v.ifn, gw: v.gw })) }); } }
+  return out;
+}
+
+// ---------- Politiques BGP : prefix-lists et route-maps ----------
+const plOk = (d, n, r) => { const e = (d.plists[n] || []).find(e => inNet(r.net, e.net, e.len) && r.len >= e.len && (e.ge == null && e.le == null ? r.len === e.len : r.len >= (e.ge ?? e.len) && r.len <= (e.le ?? 32))); return e?.act === 'permit'; };
+export function policy(d, n, r) {
+  for (const e of d.rmaps[n] || []) {
+    if ((e.pl && !plOk(d, e.pl, r)) || (e.acl && aclEval(d, e.acl, { src: r.net }).act !== 'permit')) continue;
+    return e.act === 'deny' ? null : { ...r, lp: e.lp ?? r.lp, med: e.med ?? r.med, w: e.w ?? r.w, pre: e.prep || r.pre };
+  }
+  return null;
 }
 
 // ---------- BGP ----------
@@ -286,12 +347,13 @@ const bgpAcl = (d, e, s, ip) => { const i = Object.values(e.ifs).find(i => i.ip 
 function bgp(net, ribs) {
   const c = net.cp, P = c.bgp = bgpPeers(net, ribs), ids = Object.keys(P); let T = {};
   const nhOk = (r, a) => viaOf(ribs[r].filter(x => x.src !== 'B'), a);
-  const best = l => l.filter(p => p.ok).sort((a, b) => b.w - a.w || b.lp - a.lp || (b.loc - a.loc) || a.as.length - b.as.length || a.org.localeCompare(b.org) || a.med - b.med || (a.ib - b.ib) || a.rid - b.rid)[0];
+  const best = l => l.filter(p => p.ok).sort((a, b) => b.w - a.w || b.lp - a.lp || (b.loc - a.loc) || a.as.length - b.as.length || a.org.localeCompare(b.org) || (a.as[0] === b.as[0] ? a.med - b.med : 0) || (a.ib - b.ib) || a.rid - b.rid)[0];
   for (const r of ids) {
     const d = net.devs[r], g = d.bgp, L = T[r] = {}; c.brid[r] = rid(net, d, g.rid);
     const put = (e, org) => { L[e.net + '/' + e.len] ??= [{ net: e.net, len: e.len, nh: e.nh[0].gw ?? 0, as: [], lp: 100, w: 32768, med: e.metric || 0, org, loc: 1, ib: 0, rid: c.brid[r], ok: true, from: null }]; };
     for (const n of g.nets) { const e = ribs[r].find(e => e.net === n.net && e.len === n.len && e.src !== 'B' && e.src !== 'L'); if (e) put(e, 'i'); }
     for (const e of ribs[r]) if ((g.redis.connected && e.src === 'C') || (g.redis.static && e.src === 'S' && e.len) || (g.redis.ospf && (e.src === 'O' || e.src === 'O IA'))
+      || (g.redis.eigrp && (e.src[0] === 'D' || (e.src === 'C' && c.eifs.some(x => x.d.id === r && netOf(x.i.ip, x.i.len) === e.net))))
       || (g.redis.ospf && e.src === 'C' && c.oifs.some(x => x.d.id === r && netOf(x.i.ip, x.i.len) === e.net))) put(e, '?');
   }
   for (let k = 0, prev = ''; k < 15; k++) {
@@ -303,8 +365,12 @@ function bgp(net, ribs) {
         const b = best(l); if (!b || b.from === s.src) continue;
         if (s.ib && b.ib && !sn.rrc && !b.rrc) continue;
         const as = s.ib ? b.as : [net.devs[s.peer].bgp.as, ...b.as]; if (as.includes(me.as)) continue;
-        const nh = !s.ib || sn.nhs || !b.nh ? s.ip : b.nh;
-        (N[r][p] ??= []).push({ net: b.net, len: b.len, nh, as, lp: s.ib ? b.lp : s.n.lp ?? 100, w: s.n.w ?? 0, med: b.loc || s.ib ? b.med : 0, org: b.org, loc: 0, ib: s.ib ? 1 : 0, rrc: !!s.n.rrc, rid: c.brid[s.peer], from: s.ip, ok: !!nhOk(r, nh) });
+        const nh = !s.ib || sn.nhs || !b.nh ? s.ip : b.nh, sd = net.devs[s.peer], rd = net.devs[r];
+        if ((sn.plo && !plOk(sd, sn.plo, b)) || (s.n.pli && !plOk(rd, s.n.pli, b))) continue;
+        let q = { net: b.net, len: b.len, nh, as, lp: s.ib ? b.lp : s.n.lp ?? 100, w: s.n.w ?? 0, med: b.loc || s.ib ? b.med : 0, org: b.org, loc: 0, ib: s.ib ? 1 : 0, rrc: !!s.n.rrc, rid: c.brid[s.peer], from: s.ip, ok: !!nhOk(r, nh) };
+        if (sn.rmo) { const z = policy(sd, sn.rmo, { ...q, lp: b.lp }); if (!z) continue; q = { ...q, med: z.med, lp: s.ib ? z.lp : q.lp, as: !z.pre ? q.as : s.ib ? [...z.pre, ...q.as] : [q.as[0], ...z.pre, ...q.as.slice(1)] }; }
+        if (s.n.rmi) { q = policy(rd, s.n.rmi, { ...q, pre: null }); if (!q) continue; if (q.pre) q.as = [...q.pre, ...q.as]; delete q.pre; }
+        (N[r][p] ??= []).push(q);
       }
     }
     T = N; const j = JSON.stringify(T); if (j === prev) break; prev = j;
@@ -338,27 +404,27 @@ function tunnels(net, ribs) {
 
 // ---------- Calcul complet ----------
 export function calcule(net) {
-  const c = net.cp = { up: {}, lag: {}, lagWhy: {}, stp: {}, rib: {}, tun: {}, orid: {}, brid: {}, bgp: {}, btab: {}, oifs: [], oadj: [], owhy: [], oext: [], fwd: () => true };
+  const c = net.cp = { up: {}, lag: {}, lagWhy: {}, stp: {}, rib: {}, tun: {}, orid: {}, brid: {}, bgp: {}, btab: {}, oifs: [], oadj: [], owhy: [], oext: [], eifs: [], eadj: [], ewhy: [], etop: {}, hs: {}, fwd: () => true };
   const D = Object.values(net.devs);
   for (let guard = 0; guard < 5; guard++) { // bpduguard peut couper des ports : on recalcule alors
     c.up = {}; c.lag = {}; c.stp = {}; physical(net); let hit = false;
     for (const d of D) if (d.kind === 'switch') for (const p of Object.values(d.ifs)) if (p.bg && p.k === 'phys' && c.up[K(d.id, p.n)] && net.devs[peerOf(net, d.id, p.n).d].kind === 'switch') { p.err = 'bpduguard'; hit = true; }
     if (!hit) break;
   }
-  stp(net); l3up(net);
-  let ospfR = {}, bgpR = {}, prev = '';
+  stp(net); l3up(net); hsrp(net);
+  let ospfR = {}, bgpR = {}, eigR = {}, prev = '';
   for (let k = 0; k < 10; k++) {
     for (const d of D) {
-      const dyn = [...(ospfR[d.id] || []), ...(bgpR[d.id] || [])], b = [...base(net, d), ...dyn];
+      const dyn = [...(ospfR[d.id] || []), ...(bgpR[d.id] || []), ...(eigR[d.id] || [])], b = [...base(net, d), ...dyn];
       let r = pick([...b, ...statics(net, d, b)]); r = pick([...b, ...statics(net, d, r)]); c.rib[d.id] = r;
     }
     c.tun = tunnels(net, c.rib); for (const [k2, t] of Object.entries(c.tun)) c.up[k2] = t.up;
-    c.orid = {}; ospfAdj(net); ospfR = ospf(net, c.rib); bgpR = bgp(net, c.rib);
+    c.orid = {}; ospfAdj(net); ospfR = ospf(net, c.rib); eigR = eigrp(net, c.rib); bgpR = bgp(net, c.rib);
     const j = JSON.stringify([c.rib, c.tun]); if (j === prev) break; prev = j;
   }
   // Les entrées apprises devenues impossibles sont retirées.
   for (const d of D) {
     d.rt.mac = d.rt.mac.filter(m => d.ifs[m.i] && c.up[K(d.id, m.i)] && c.fwd(d, m.i, m.v) && portVlans(net, d, d.ifs[m.i]).has(m.v) && !c.lag[K(d.id, m.i)]);
-    for (const [a, e] of Object.entries(d.rt.arp)) if (!c.up[K(d.id, e.i)] || !l2reach(net, d, e.i).some(p => { const i = net.devs[p.d].ifs[p.i]; return i.ip === +a && i.mac === e.m; })) delete d.rt.arp[a];
+    for (const [a, e] of Object.entries(d.rt.arp)) if (!c.up[K(d.id, e.i)] || !l2reach(net, d, e.i).some(p => { const i = net.devs[p.d].ifs[p.i]; return (i.ip === +a && i.mac === e.m) || c.hs[K(p.d, p.i)]?.some(h => h.st === 'Active' && h.ip === +a && h.mac === e.m); })) delete d.rt.arp[a];
   }
 }
