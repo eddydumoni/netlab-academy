@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Construit de vrais octets Ethernet, 802.1Q, ARP, IPv4, TCP, UDP, ICMP, GRE et ESP, et un fichier pcap lisible par Wireshark.
 import { n2ip, macColon } from './ip.js'; import { short } from './moteur.js';
 const b16 = n => [(n >> 8) & 255, n & 255], b32 = n => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255], mac = m => m.match(/../g).map(h => parseInt(h, 16)), txt = s => [...new TextEncoder().encode(s)];

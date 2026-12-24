@@ -1,13 +1,21 @@
 {
   "name": "netlab-academy",
-  "version": "2.0.0",
-  "description": "",
+  "version": "3.0.0",
+  "description": "Laboratoire interactif réseau, systèmes et cybersécurité",
   "scripts": {
     "test": "node --test test/*.test.js"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "ccna",
+    "ccnp",
+    "ccie",
+    "network",
+    "noc",
+    "soc",
+    "ansible"
+  ],
+  "author": "Eddy Dumoni",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "private": true
 }

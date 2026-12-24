@@ -1,0 +1,17 @@
+---
+- name: Limiter l'administration à SSH, depuis le réseau des serveurs
+  hosts: coeur,routeurs
+  gather_facts: false
+  tasks:
+    - name: Créer la liste des sources autorisées
+      cisco.ios.ios_config:
+        parents: ip access-list standard ADMINS
+        lines:
+          - 10 permit 10.10.20.0 0.0.0.255
+    - name: Appliquer la liste aux lignes VTY
+      cisco.ios.ios_config:
+        parents: line vty 0 4
+        lines:
+          - access-class ADMINS in
+          - login local
+          - transport input ssh

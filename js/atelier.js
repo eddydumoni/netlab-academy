@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // L'atelier : topologie, consoles et panneau latéral, pour les laboratoires comme pour le bac à sable.
 import { newNet, addDev, delDev, addLink, freeIf, touch, cp, save, load, KINDS, isHost, begin, l3dev, linkAt, short, opTrunk } from './moteur.js';
 import { n2ip, ip2n, parseCidr, maskStr, netOf, cidr, macColon } from './ip.js';

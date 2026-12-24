@@ -1,0 +1,23 @@
+---
+all:
+  vars:
+    ansible_network_os: cisco.ios.ios
+    ansible_connection: ansible.netcommon.network_cli
+    ansible_user: "{{ lookup('env', 'NETLAB_USER') }}"
+    ansible_password: "{{ lookup('env', 'NETLAB_PASSWORD') }}"
+  children:
+    routeurs:
+      hosts:
+        AG1:
+    switches:
+      hosts:
+        CORE1:
+        ACC1:
+        ACC2:
+    acces:
+      hosts:
+        ACC1:
+        ACC2:
+    coeur:
+      hosts:
+        CORE1:

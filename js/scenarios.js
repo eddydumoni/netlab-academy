@@ -1,7 +1,8 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Laboratoires et missions. Chaque solution est rejouée par les tests automatiques.
 import { newNet, addDev, addLink, touch, begin, cp, ping, probe, load, save, opTrunk, portVlans, lookup, resolve } from './moteur.js';
 import { script } from './console.js';
-import { ip2n } from './ip.js';
+import { ip2n } from './ip.js'; import { INCIDENTS } from './plateforme/scenarios-incidents.js';
 
 const G = n => /^[sg](\d.*)$/.test(n) ? 'GigabitEthernet' + n.slice(1) : n === 'e' ? 'eth0' : n === 'w' ? 'Ethernet0' : n;
 export function build(sc) {
@@ -47,6 +48,7 @@ export const MODULES = {
   securite: { t: 'Pare-feu et sécurité', d: 'Filtrage par zones, NAT, VPN IPsec, SSH et audit' },
   systemes: { t: 'Linux et Windows', d: 'Diagnostic réseau depuis un poste ou un serveur' },
   missions: { t: 'Missions', d: 'Douze interventions, du premier poste à la panne multi-sites' },
+  incidents: { t: 'Incidents', d: 'Huit incidents réalistes à diagnostiquer et à documenter' },
 };
 export const NIV = ['', 'Débutant', 'Intermédiaire', 'Avancé'];
 
@@ -474,6 +476,7 @@ export const SCENARIOS = [
     { t: 'PC1 accède à Internet par le NAT', p: 25, ok: x => x.tcp('PC1', '203.0.113.1', 80), a: 'L\'ACL 1 du NAT couvre-t-elle vraiment le réseau 10.0.10.0/24 ?' }],
   sol: [['SW1', 'show port-security interface g0/1\nconfigure terminal\ninterface g0/1\nno switchport port-security mac-address 0000.dead.beef\nshutdown\nno shutdown\nend'], ['MLS', 'show access-lists\nconfigure terminal\nip access-list extended COMPTA\nno 20\n20 permit tcp 10.0.10.0 0.0.0.255 host 10.0.60.60 eq 443\nend'], ['R1', 'configure terminal\nno access-list 1\naccess-list 1 permit 10.0.10.0 0.0.0.255\nrouter ospf 1\ndefault-information originate\nend'], ['PC1', 'ping 10.0.10.1\nTest-NetConnection 10.0.60.60 -Port 443\nTest-NetConnection 203.0.113.1 -Port 80']],
   why: 'La méthode des couches évite de chercher au hasard. Couche 2 : port coupé par port-security. Couche 4 : ACL vers une mauvaise adresse. Couche 3 : route par défaut non partagée. Bordure : NAT limité à un ancien réseau. Chaque correction révèle la panne suivante, d\'où l\'intérêt de retester après chacune.' },
+...INCIDENTS,
 ];
 export const scById = id => SCENARIOS.find(s => s.id === id);
 

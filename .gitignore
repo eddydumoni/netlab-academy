@@ -1,0 +1,4 @@
+.env
+*.tfstate*
+node_modules/
+sauvegardes/

@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { BASES, base, candidats, applique, flux, tirer, ticket } from '../js/pannes.js'; import { load, save } from '../js/moteur.js'; import { check } from '../js/scenarios.js';
 const cl = n => { const x = load(save(n)); x.cp = null; return x; };

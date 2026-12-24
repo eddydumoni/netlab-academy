@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Consoles des routeurs, des switches (style Cisco IOS) et des pare-feu (style Cisco ASA).
 import { ip2n, n2ip, mask, maskStr, wildStr, netOf, inNet, macDot, vlanStr, bcast, maskLen } from './ip.js';
 import { Grammar, ifName } from './grammaire.js';

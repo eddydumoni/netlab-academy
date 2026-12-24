@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Mode réel : la topologie devient un script pour Debian ou Ubuntu.
 // Chaque équipement tourne dans son espace réseau Linux, et les routeurs utilisent de vrais démons FRRouting.
 import { n2ip, maskLen, cidr, netOf } from './ip.js';

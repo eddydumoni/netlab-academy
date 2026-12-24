@@ -1,0 +1,17 @@
+---
+- name: Déployer les VLAN sur tous les switches
+  hosts: switches
+  gather_facts: false
+  vars:
+    vlans:
+      - { vlan_id: 30, name: VOIX }
+      - { vlan_id: 40, name: IMPRIMANTES }
+  tasks:
+    - name: Créer les VLAN
+      cisco.ios.ios_vlans:
+        config: "{{ vlans }}"
+        state: merged
+    - name: Vérifier le résultat
+      cisco.ios.ios_command:
+        commands:
+          - show vlan brief

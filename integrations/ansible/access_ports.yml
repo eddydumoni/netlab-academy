@@ -1,0 +1,19 @@
+---
+- name: Préparer les ports libres des switches d'accès
+  hosts: acces
+  gather_facts: false
+  tasks:
+    - name: Créer le VLAN des ports inutilisés
+      cisco.ios.ios_vlans:
+        config:
+          - vlan_id: 999
+            name: INUTILISE
+    - name: Isoler et couper les ports libres
+      cisco.ios.ios_config:
+        parents: "interface GigabitEthernet0/{{ item }}"
+        lines:
+          - description PORT LIBRE
+          - switchport mode access
+          - switchport access vlan 999
+          - shutdown
+      loop: [4, 5, 6]

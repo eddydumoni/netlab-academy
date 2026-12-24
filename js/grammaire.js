@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Analyse des commandes : chaque commande est décrite par un motif, d'où l'on tire
 // les abréviations, l'aide « ? », la complétion et les messages d'erreur.
 import { ip2n, maskLen, vlanList } from './ip.js';

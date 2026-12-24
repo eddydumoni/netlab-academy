@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="NetLab Academy">
+  <rect width="64" height="64" rx="13" fill="#101214"/>
+  <path d="M18 47V17l28 30V17" fill="none" stroke="#83c9ec" stroke-width="5" stroke-linejoin="round"/>
+  <g fill="#101214" stroke="#83c9ec" stroke-width="3.5"><circle cx="18" cy="17" r="5.5"/><circle cx="46" cy="47" r="5.5"/><circle cx="18" cy="47" r="5.5"/></g>
+  <circle cx="46" cy="17" r="7" fill="#5fd08a"/>
+</svg>

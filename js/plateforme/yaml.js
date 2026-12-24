@@ -1,0 +1,21 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
+// Lecteur YAML réduit à ce qu'utilisent les playbooks de ce site : listes, dictionnaires, textes, blocs « | » et listes en ligne.
+const val = s => {
+  s = s.trim(); if (/^"(?:[^"\\]|\\.)*"$/.test(s)) return JSON.parse(s); if (/^'(?:[^']|'')*'$/.test(s)) return s.slice(1, -1).replace(/''/g, "'");
+  if (s[0] === '[') { if (!s.endsWith(']')) throw new Error('crochet fermant manquant'); const b = s.slice(1, -1).trim(); return b ? coupe(b).map(val) : []; } if (s === '{}') return {}; if (s[0] === '{' && !s.startsWith('{{')) { if (!s.endsWith('}')) throw new Error('accolade fermante manquante'); return Object.fromEntries(coupe(s.slice(1, -1)).map(p => { const m = cle(p.trim()); if (!m) throw new Error(`« ${p.trim()} » n'est pas une paire clé: valeur`); return [m[0], val(m[1])]; })); }
+  if (s.startsWith('{{')) throw new Error('mettez entre guillemets une valeur qui commence par {{'); if (/^[&*!%@`]/.test(s)) throw new Error(`syntaxe non prise en charge : ${s.slice(0, 20)}`); if (s === '' || s === '~' || s === 'null') return null; if (/^(true|yes)$/i.test(s)) return true; if (/^(false|no)$/i.test(s)) return false; if (/^-?\d+$/.test(s)) return +s; return s;
+};
+const coupe = s => { const o = []; let p = 0, q = null, a = ''; for (const c of s) { if (q) { if (c === q) q = null; } else if (c === '"' || c === "'") q = c; else if ('[{'.includes(c)) p++; else if (']}'.includes(c)) p--; if (c === ',' && !p && !q) { o.push(a); a = ''; } else a += c; } if (q) throw new Error('guillemet fermant manquant'); o.push(a); return o; };
+const cle = s => { const m = /^("[^"]+"|'[^']+'|[\w.-]+)\s*:(?:\s+(.*))?$/.exec(s); return m && [m[1].replace(/^["']|["']$/g, ''), m[2] ?? '']; };
+const net = l => { let q = null; for (let i = 0; i < l.length; i++) { const c = l[i]; if (q) { if (c === q) q = null; } else if ((c === '"' || c === "'") && /[\s[{,:-]/.test(l[i - 1] ?? ' ')) q = c; else if (c === '#' && (i === 0 || /\s/.test(l[i - 1]))) return l.slice(0, i); } return l; };
+export function yaml(txt) {
+  const brut = String(txt).split(/\r?\n/), L = []; brut.forEach((l, i) => { if (/^\s*\t/.test(l)) throw new Error(`Ligne ${i + 1} : une tabulation est interdite pour indenter`); L.push({ n: i + 1, brut: l, t: net(l).trimEnd(), ind: /^ */.exec(l)[0].length }); });
+  let i = 0; const err = (l, m) => { throw new Error(`Ligne ${l?.n ?? brut.length} : ${m}`); }, passe = () => { while (i < L.length && (!L[i].t.trim() || L[i].t.trim() === '---')) i++; return L[i]; }, V = (l, s) => { try { return val(s); } catch (e) { err(l, e.message); } };
+  const bloc = (ind, fold) => { const o = []; let b = null; while (i < L.length && (!L[i].brut.trim() || L[i].ind > ind)) { if (L[i].brut.trim()) b ??= L[i].ind; o.push(L[i].brut.slice(b ?? 0)); i++; } while (o.length && !o.at(-1).trim()) o.pop(); return o.join(fold ? ' ' : '\n') + (o.length ? '\n' : ''); };
+  const suite = (l, r, ind) => { if (/^[|>][+-]?$/.test(r)) return bloc(ind, r[0] === '>'); if (r !== '') return V(l, r); const n = passe(); return n && (n.ind > ind || (n.ind === ind && n.t.trim().startsWith('- '))) ? noeud(n.ind) : null; };
+  function noeud(ind) {
+    let l = passe(); if (!l) return null; if (/^-( |$)/.test(l.t.trim())) { const o = []; while ((l = passe()) && l.ind === ind && /^-( |$)/.test(l.t.trim())) { const r = l.t.trim().slice(1), e = r.trimStart(), d = ind + 1 + r.length - e.length; if (!e) { i++; const n = passe(); o.push(n && n.ind > ind ? noeud(n.ind) : null); } else if (cle(e) && !/^["'].*["']$/.test(e)) { L[i] = { ...l, t: ' '.repeat(d) + e, ind: d }; o.push(noeud(d)); } else { i++; o.push(V(l, e)); } } if (l && l.ind > ind) err(l, 'indentation inattendue'); return o; }
+    const o = {}; while ((l = passe()) && l.ind === ind && !/^-( |$)/.test(l.t.trim())) { const m = cle(l.t.trim()); if (!m) err(l, `« clé: valeur » attendu`); if (Object.hasOwn(o, m[0])) err(l, `clé « ${m[0]} » en double`); i++; Object.defineProperty(o, m[0], { value: suite(l, m[1], ind), enumerable: true, writable: true, configurable: true }); } if (l && l.ind > ind) err(l, 'indentation inattendue'); return o;
+  }
+  const p = passe(); if (!p) return null; const r = noeud(p.ind); if (passe()) err(L[i], 'indentation inattendue'); return r;
+}
