@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { SCENARIOS, MODELES, build, check } from '../js/scenarios.js'; import { runLine, newSess } from '../js/console.js'; import { runCfg, apply } from '../js/ios.js'; import { isHost, cp } from '../js/moteur.js'; import { exportReel } from '../js/reel.js';
 export function solve(sc, net) { const S = {}, err = []; for (const [d, t] of sc.sol) { S[d] ??= { ...newSess(), mode: 'priv' }; for (const l of t.split('\n')) { const r = runLine(net, d, S[d], l); if (r.err) err.push(`${d}> ${l}\n${r.out}`); } } return err; }

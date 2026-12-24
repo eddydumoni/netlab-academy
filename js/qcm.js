@@ -1,8 +1,11 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Questions originales. La première réponse est la bonne ; l'interface mélange l'ordre.
+import { CERTS2, QCM2 } from './plateforme/questions.js';
 export const CERTS = {
   ccna: { t: 'CCNA 200-301', d: 'Bases des réseaux, commutation, routage, services et sécurité', v: 'La version 1.1 de l\'examen s\'arrête le 2 février 2027. La version 2.0 commence le 3 février 2027, sous le même numéro.', u: 'https://learningcontent.cisco.com/documents/marketing/exam-topics/200-301_CCNA_v2.0_Exam_Topics_PDF.pdf' },
   encor: { t: 'CCNP ENCOR 350-401', d: 'Architecture, infrastructure, supervision, sécurité et automatisation', v: 'Version 1.2 depuis le 19 mars 2026 : le Wi-Fi n\'est plus au programme.', u: 'https://learningcontent.cisco.com/documents/marketing/exam-topics/350-401-ENCORE-v1.2.pdf' },
   enarsi: { t: 'CCNP ENARSI 300-410', d: 'Routage avancé, VPN, sécurité et services d\'infrastructure', v: 'Examen de spécialisation, à passer en plus d\'ENCOR pour obtenir le CCNP Enterprise.', u: 'https://www.cisco.com/c/en/us/training-events/training-certifications/certifications/professional/ccnp-enterprise.html' },
+  ...CERTS2,
 };
 const q = (c, th, q, o, e) => ({ c, th, q, o, e });
 export const QCM = [
@@ -53,4 +56,5 @@ q('enarsi', 'VPN', 'Dans un VPN MPLS de couche 3, à quoi sert le route distingu
 q('enarsi', 'Services', 'show crypto isakmp sa affiche MM_NO_STATE. Que faut-il vérifier ?', ['La politique de phase 1, la clé et la connexion avec le pair', 'Le transform-set de phase 2 seulement', 'La route par défaut des postes', 'La table NAT du serveur web'], 'La phase 1 n\'aboutit pas : paramètres différents, clé erronée ou UDP 500 bloqué. Quand elle réussit, l\'état est QM_IDLE.'),
 q('enarsi', 'Services', 'Quelle sécurité empêche un poste de se faire passer pour un serveur DHCP ?', ['DHCP snooping', 'Dynamic ARP Inspection', 'IP Source Guard', 'BPDU guard'], 'DHCP snooping n\'accepte les offres que sur les ports déclarés de confiance. Les deux suivants s\'appuient sur la table qu\'il construit.'),
 q('enarsi', 'Services', 'Que vérifie uRPF en mode strict ?', ['Que la route vers la source passe par l\'interface d\'arrivée', 'Que la destination est dans la table de routage', 'Que le TTL est supérieur à 1', 'Que la somme de contrôle TCP est correcte'], 'uRPF limite l\'usurpation d\'adresses. Le mode strict pose problème en routage asymétrique. Le mode loose vérifie seulement qu\'une route existe.'),
+...QCM2,
 ];

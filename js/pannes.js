@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Centre de support : une panne aléatoire est injectée dans un réseau qui fonctionne.
 // On compare toutes les communications avant et après. Une panne n'est retenue que si sa réparation est vérifiée.
 import { load, save, touch, cp, begin, ping, probe, resolve, isHost, l3dev, linkAt, short, opTrunk, portVlans } from './moteur.js';

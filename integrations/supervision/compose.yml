@@ -1,0 +1,40 @@
+# Supervision locale. Tous les ports sont limités à la machine (127.0.0.1).
+services:
+  prometheus:
+    image: prom/prometheus:v3.0.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      # Autorise la lecture depuis le site publié et depuis une copie locale.
+      - --web.cors.origin=https://eddydumoni\.github\.io|http://localhost:8000
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alertes.yml:/etc/prometheus/alertes.yml:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+  node:
+    image: prom/node-exporter:v1.8.2
+    pid: host
+    command: ["--path.rootfs=/host"]
+    volumes: ["/:/host:ro,rslave"]
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    volumes: ["./blackbox.yml:/etc/blackbox_exporter/config.yml:ro"]
+    cap_add: [NET_RAW]
+  snmp:
+    image: prom/snmp-exporter:v0.26.0
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:?Copiez .env.example vers .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Copiez .env.example vers .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana-source.yml:/etc/grafana/provisioning/datasources/prometheus.yml:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    restart: unless-stopped
+volumes:
+  prometheus:
+  grafana:

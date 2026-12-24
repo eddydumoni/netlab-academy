@@ -29,7 +29,7 @@ jobs:
       url: ${{ steps.pages.outputs.page_url }}
     steps:
       - uses: actions/checkout@v5
-      - run: mkdir site && cp -r index.html css js site/
+      - run: mkdir site && cp -r index.html LICENSE css js assets site/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

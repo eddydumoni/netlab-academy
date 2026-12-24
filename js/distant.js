@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Sessions distantes : SSH et Telnet ouvrent réellement la console de l'autre équipement.
 import { probe, isHost, short } from './moteur.js'; import { n2ip } from './ip.js';
 export const hache = s => { let a = 0x811c9dc5, b = 0x1000193; for (const c of 'netlab' + s) { a = Math.imul(a ^ c.charCodeAt(0), 0x01000193) >>> 0; b = Math.imul(b + c.charCodeAt(0), 0x85ebca6b) >>> 0; } return '$nl$' + a.toString(36) + b.toString(36); };

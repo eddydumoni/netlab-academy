@@ -1,3 +1,4 @@
+/* NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE. */
 /* Couleurs : graphite d'une baie, bleu du câble console, et voyants d'état (vert, orange, rouge) réservés aux ports. */
 :root{color-scheme:dark;--bg:#191b1e;--pan:#212429;--pan2:#2a2e34;--term:#101214;--line:#383d45;--ink:#eceef0;--mut:#a9b0b8;--acc:#83c9ec;--accd:#1d3f50;--up:#5fd08a;--blk:#f0a94a;--ko:#f27d72;--mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace}
 *{box-sizing:border-box;min-width:0}

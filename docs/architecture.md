@@ -1,6 +1,19 @@
 # Architecture
 
-L'application est en JavaScript, sans framework, sans serveur et sans compilation. Le moteur ne dépend pas de l'interface : les tests l'exécutent directement avec Node.js.
+L'application est en JavaScript, sans framework, sans serveur et sans compilation. Les calculs ne dépendent pas de la page : les tests les exécutent directement avec Node.js.
+
+## Les couches
+
+| Couche | Emplacement | Rôle |
+| --- | --- | --- |
+| Interface | `js/app.js`, `js/atelier.js`, `js/topo.js`, `js/vues/` | Navigation, pages, formulaires |
+| Moteur réseau | `js/moteur.js`, `js/controle.js`, `js/ios.js`, `js/hote.js` et leurs voisins | Trames, protocoles, consoles |
+| Logique des modules | `js/plateforme/` | Supervision, détection, annuaire, AAA, pare-feu, virtualisation, Cloud, Terraform |
+| Connecteur réel | `prometheus()` dans `js/plateforme/noc.js` | Lecture seule de l'API HTTP de Prometheus |
+| Outils externes | `integrations/` | Fichiers à lancer sur votre propre machine |
+| Données | `js/scenarios.js`, `js/plateforme/questions.js`, `scenarios-incidents.js`, `projets.js` | Laboratoires, questions, incidents, portfolio |
+
+Aucun fichier de `js/plateforme/` ne touche à la page. Aucune vue ne calcule un résultat elle-même.
 
 ## Le trajet d'une commande
 
@@ -10,22 +23,35 @@ L'application est en JavaScript, sans framework, sans serveur et sans compilatio
 4. **Plan de données** (`moteur.js`) : une file d'événements, triée par temps simulé, fait avancer chaque trame. ARP, apprentissage MAC, étiquettes 802.1Q, TTL, ACL, NAT et pare-feu sont appliqués à chaque saut.
 5. **Affichage** (`topo.js`, `atelier.js`) : la topologie rejoue les trames, et le panneau « Trajet » donne la décision de chaque équipement.
 
-## Messages système et sessions distantes
+## Les modules reliés entre eux
 
-`journal.js` prend une photo de l'état du réseau avant et après chaque action : interfaces, voisinages, rôles HSRP. Chaque différence devient un message sur l'équipement concerné.
+- `infra.js` construit un réseau d'entreprise (siège, DMZ, agence) dans le moteur. Le NOC le surveille, l'automatisation le modifie, le SOC peut lire ses journaux.
+- Une alerte du NOC ou du SOC crée un ticket dans l'Incident Manager. Le ticket devient un rapport en Markdown.
+- Le module Cloud produit le code Terraform que lit le module Infrastructure as Code.
 
-`distant.js` vérifie d'abord que le port répond à travers le réseau simulé, puis demande les identifiants et ouvre la console distante. À chaque commande, l'accès est vérifié de nouveau.
+## Ce que calcule chaque module
 
-## Centre de support
+| Module | Moteur réseau | Modèle propre au module | Données réelles possibles |
+| --- | --- | --- | --- |
+| NOC | Oui, sauf CPU et mémoire, générés | | Prometheus |
+| SOC | Journaux du réseau simulé | Règles de détection | Fichiers importés |
+| Incident Manager | Scénarios | Tickets | |
+| Network Automation | Oui | Lecture YAML, exécution des tâches | |
+| Active Directory, AAA, Firewall, VMware, Cloud, IaC | Non | Oui | Inventaire vCenter en JSON |
 
-`pannes.js` part d'un réseau qui fonctionne et mesure toutes les communications entre les postes. Il injecte une panne, puis ne la garde que si elle coupe quelque chose et si sa réparation remet tout en place. Le ticket est résolu quand la situation est identique à celle d'avant la panne, y compris pour les flux bloqués.
+## Messages système, sessions distantes et pannes
 
-## Validation des missions
+`journal.js` prend une photo de l'état du réseau avant et après chaque action. Chaque différence devient un message sur l'équipement concerné. `distant.js` vérifie que le port répond à travers le réseau simulé avant d'ouvrir une console distante.
 
-Les objectifs sont vérifiés sur une copie du réseau, avec de vrais tests : un ping, une connexion TCP, un voisinage OSPF. Toute configuration qui fonctionne est donc acceptée, même si elle diffère de la solution proposée.
+`pannes.js` injecte une panne, puis ne la garde que si elle coupe quelque chose et si sa réparation remet tout en place.
+
+## Sécurité
+
+- Les gabarits de `js/vues/ui.js` échappent tout ce qui est inséré. Un journal importé ne peut pas injecter de code dans la page.
+- Une Content-Security-Policy interdit les scripts externes et les scripts écrits dans la page.
+- Aucun secret n'est demandé ni enregistré. Une adresse Prometheus qui contient des identifiants est refusée.
+- Les fichiers importés sont lus dans le navigateur, avec une limite de taille.
 
 ## Mode réel
 
-`reel.js` transforme la topologie en script Bash. Chaque équipement devient un espace réseau Linux, et les câbles sont des paires `veth`. Les routeurs utilisent FRRouting. Les ACL et le PAT deviennent des règles nftables.
-
-Le script indique en tête ce qui n'est pas exporté, comme les règles du pare-feu ou le chiffrement IPsec.
+`reel.js` transforme la topologie en script Bash. Chaque équipement devient un espace réseau Linux, et les routeurs utilisent FRRouting. Le script indique en tête ce qui n'est pas exporté.

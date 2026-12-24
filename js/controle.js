@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Plan de contrôle : état des liens, EtherChannel, spanning tree, OSPF, BGP, tunnels et tables de routage.
 // Tout est recalculé à partir de la configuration dès qu'elle change.
 import { inNet, netOf, wmatch, n2ip } from './ip.js';

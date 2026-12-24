@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Messages système des équipements : on compare l'état du réseau avant et après chaque action.
 import { cp, log, isHost, short } from './moteur.js';
 import { n2ip } from './ip.js';

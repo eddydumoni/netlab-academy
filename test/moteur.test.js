@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as M from '../js/moteur.js'; import { runLine, newSess, script, helpOf } from '../js/console.js'; import { build, scById, MODELES } from '../js/scenarios.js'; import { ip2n } from '../js/ip.js';
 const g = i => 'GigabitEthernet0/' + i, run = (n, d, ...l) => { const s = { ...newSess(), mode: 'priv' }; let o; for (const c of l) o = runLine(n, d, s, c).out; return o; };

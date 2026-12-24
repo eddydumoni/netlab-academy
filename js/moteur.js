@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Moteur réseau : équipements, câbles et circulation réelle des trames et des paquets.
 // Le plan de contrôle (STP, OSPF, BGP, table de routage) est dans controle.js.
 import { ip2n, n2ip, inNet, bcast, wmatch, netOf } from './ip.js';

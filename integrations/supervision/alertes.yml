@@ -1,0 +1,24 @@
+groups:
+  - name: netlab
+    rules:
+      - alert: CibleInjoignable
+        expr: up == 0 or probe_success == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} ne répond plus"
+      - alert: InterfaceCoupee
+        expr: ifOperStatus == 2 and ifAdminStatus == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.ifDescr }} est coupée sur {{ $labels.instance }}"
+      - alert: ProcesseurCharge
+        expr: 100 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU au-dessus de 85 % sur {{ $labels.instance }}"

@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Affichage de la topologie : équipements déplaçables, câbles avec voyants, paquets animés.
 import { cp, opTrunk } from './moteur.js'; import { n2ip } from './ip.js';
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -39,8 +40,8 @@ export class Topo {
       return `<g class="lk" data-id="${l.id}"><path class="hit" tabindex="0" role="button" aria-label="Câble ${esc(a.id)} ${pn(l.a.i)} vers ${esc(b.id)} ${pn(l.b.i)}, ${s[la]}" d="M${q}L${r}"/><path class="cab ${l.wan ? 'wan' : ''} ${l.down ? 'off' : ''}" d="M${q}L${r}" pointer-events="none"/><circle class="led ${la}" cx="${x1}" cy="${y1}" r="${5 * k}"/><circle class="led ${lb}" cx="${x2}" cy="${y2}" r="${5 * k}"/>${lab ? `<text x="${u1}" y="${v1 + 4 * k}" font-size="${f}">${pn(l.a.i)}</text><text x="${u2}" y="${v2 + 4 * k}" font-size="${f}">${pn(l.b.i)}</text>` : ''}</g>`;
     }).join('');
     this.svg.querySelector('.ds').innerHTML = Object.values(n.devs).map(d => {
-      const i = ['linux', 'windows', 'server'].includes(d.kind) && Object.values(d.ifs)[0], ip = i && (i.ip != null ? n2ip(i.ip) + '/' + i.len : 'sans adresse');
-      return `<g class="dev ${this.sel === d.id ? 'sel' : ''} ${d.power ? '' : 'off'}" data-id="${esc(d.id)}" tabindex="0" role="button" aria-label="${esc(d.id)}${ip ? ', ' + ip : ''}" transform="translate(${d.x} ${d.y})"><rect x="-34" y="-30" width="68" height="${ip ? 92 : 60}" fill="transparent"/>${ICO[d.kind]}<text ${ip ? `y="${32 + 13 * k}"` : `class="nm" x="${{ router: 22, switch: 30, firewall: 25 }[d.kind]}" y="${-24 - 2 * k}"`} font-size="${(15 * k).toFixed(1)}">${esc(d.id)}</text>${ip ? `<text class="ip" y="${32 + 28 * k}" font-size="${f}">${ip}</text>` : ''}</g>`;
+      const i = ['linux', 'windows', 'server'].includes(d.kind) && Object.values(d.ifs)[0], sansIp = small && this.o.ports === false, ip = i && (i.ip != null ? n2ip(i.ip) + '/' + i.len : 'sans adresse');
+      return `<g class="dev ${this.sel === d.id ? 'sel' : ''} ${d.power ? '' : 'off'}" data-id="${esc(d.id)}" tabindex="0" role="button" aria-label="${esc(d.id)}${ip ? ', ' + ip : ''}" transform="translate(${d.x} ${d.y})"><rect x="-34" y="-30" width="68" height="${ip ? 92 : 60}" fill="transparent"/>${ICO[d.kind]}<text ${ip ? `y="${32 + 13 * k}"` : `class="nm" x="${{ router: 22, switch: 30, firewall: 25 }[d.kind]}" y="${-24 - 2 * k}"`} font-size="${(15 * k).toFixed(1)}">${esc(d.id)}</text>${ip && !sansIp ? `<text class="ip" y="${32 + 28 * k}" font-size="${f}">${ip}</text>` : ''}</g>`;
     }).join('');
     if (act) { const z = this.svg.querySelector(`[data-id="${CSS.escape(act)}"]`); (z?.querySelector('.hit') || z)?.focus({ preventScroll: true }); }
   }

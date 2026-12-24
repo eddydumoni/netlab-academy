@@ -2,16 +2,18 @@
 
 ## Tests automatiques
 
-GitHub Actions lance les 60 tests à chaque modification. Le site n'est mis en ligne que s'ils réussissent.
+GitHub Actions lance les 109 tests à chaque modification. Le site n'est mis en ligne que s'ils réussissent.
 
 | Tests | Ce qu'ils vérifient |
 | --- | --- |
-| 33 scénarios | Aucun objectif n'est atteint au départ, la solution s'exécute sans erreur, tous les objectifs sont atteints à la fin |
+| 41 scénarios réseau, dont 8 incidents | Aucun objectif n'est atteint au départ, la solution s'exécute sans erreur, tous les objectifs sont atteints à la fin |
 | 3 modèles du bac à sable | La configuration de départ est acceptée |
 | 7 tests du moteur | Abréviations, spanning tree et boucle, port-security, panne de lien OSPF et BGP, IPsec, pare-feu, sauvegarde |
-| 15 réseaux du centre de support | 362 pannes différentes : chacune coupe au moins une communication, et sa réparation remet tout dans l'état d'origine |
+| 15 réseaux du centre de support | Chaque panne coupe au moins une communication, et sa réparation remet tout dans l'état d'origine |
 | 1 test des tickets | 12 tickets tirés au hasard, de une à trois pannes, sont résolus |
-| 1 test des QCM | 15 questions par certification, 4 réponses différentes, une explication |
+| 1 test des QCM | 4 réponses différentes, une explication, aucune question en double |
+| 22 scénarios de modules | L'objectif n'est pas atteint au départ, la solution l'atteint |
+| 19 tests des modules | Alertes, détection, formats de journaux, tickets, GPO, LDAP, AAA, playbooks, YAML, pare-feu, VPN, vMotion, Cloud, Terraform, révisions, portfolio |
 
 Chaque scénario contrôle aussi que la configuration affichée peut être rechargée à l'identique.
 
@@ -42,7 +44,27 @@ Quatre captures exportées ont été ouvertes avec `tshark`, avec contrôle des 
 
 Le contenu des paquets ESP est un remplissage illisible : le simulateur ne chiffre pas réellement.
 
+## Contrôles de la version 3.0
+
+Faits à la main le 24 décembre 2026, hors de GitHub Actions :
+
+| Contrôle | Résultat |
+| --- | --- |
+| Chromium, 22 pages et tous leurs onglets, en 1440, 820 et 390 pixels de large | Aucune erreur JavaScript, aucun débordement |
+| 31 parcours complets, de l'alerte au rapport, du playbook au retour arrière | Réussis |
+| Journal contenant du HTML hostile, importé dans le SOC | Affiché comme du texte |
+| NOC relié à Prometheus 3.0.1 et node_exporter 1.8.2 | Cible active et cible absente lues correctement |
+| `promtool check config` | Configuration et 3 règles valides |
+| `ansible-playbook --syntax-check`, avec la collection `cisco.ios` | 4 playbooks valides |
+| `docker compose config` | Fichier valide. Les conteneurs n'ont pas été lancés |
+| `inventaire.py` contre un faux vCenter en HTTPS | Lecture, refus d'identifiants et refus de certificat corrects |
+
 ## Ce qui n'est pas prouvé
+
+- Les questions de révision ont été relues, mais pas par un certifié CCNP ou CCIE.
+- Active Directory, VMware, AWS, Azure, FortiOS et les VPN n'ont pas été comparés à de vrais produits.
+- `terraform validate` n'a pas été lancé sur le code produit : le registre Terraform n'était pas accessible.
+- Seul Chromium a été essayé. Firefox et Safari restent à vérifier.
 
 - HSRP n'a pas été comparé à un autre logiciel : FRRouting ne gère que VRRP.
 

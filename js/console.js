@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Point d'entrée commun à toutes les consoles.
 import { begin, isHost, probe } from './moteur.js';
 import { exec, help, prompt, newSess, apply } from './ios.js';

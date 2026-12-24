@@ -1,3 +1,4 @@
+// NetLab Academy. © 2026 Eddy Dumoni. Tous droits réservés. Voir LICENSE.
 // Consoles des postes : shell Linux et invite Windows.
 import { ip2n, n2ip, parseCidr, maskLen, maskStr, macColon, macDash, netOf, bcast, inNet, cidr } from './ip.js';
 import { connecter } from './distant.js';
